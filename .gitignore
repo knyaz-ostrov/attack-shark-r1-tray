@@ -1,0 +1,13 @@
+# Build leftovers
+dist/*.pdb
+dist/*.xml
+
+# IDE / OS
+.vs/
+*.user
+*.suo
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
