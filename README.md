@@ -13,19 +13,22 @@ A tiny Windows tray app that shows the battery level of the **Attack Shark R1** 
 
 > Unofficial project. Not affiliated with or endorsed by Attack Shark.
 
+**Version 1.2** — fixed gauge steps: 100% full, 70–90% 3/4, 40–60% 1/2, 20–30% red 1/2, 10% full red.
+
 ## Features
 
-- **Battery gauge instead of digits** — a horizontal battery at the bottom of the icon:
-  - 70–100% — full;
-  - 40–60% — half;
-  - 20–30% — one third;
-  - 10% — one sixth;
+- **Battery gauge instead of digits** — a horizontal battery at the bottom of the icon with fixed charge steps:
+  - 100% — full, white;
+  - 70–90% — 3/4, white;
+  - 40–60% — 1/2, white;
+  - 20–30% — 1/2, red;
+  - 10% — full, red;
   - 0% — empty.
 - **No data → full gray gauge** — the dongle is unplugged, the mouse has been asleep for 10 minutes, or no packets have arrived yet.
 - **Charging → horizontal lightning bolt** over the fin. The R1 does not transmit the level while charging.
 - Exact percentage in the tooltip, the menu header and the double-click balloon.
 - **Passive**: only reads the vendor HID report. It never writes to the mouse, never changes DPI or buttons, and works alongside the official Attack Shark driver.
-- One small exe (~27 KB), no installer, no administrator rights, no drivers, no Python/Node.
+- One small exe (~28 KB), no installer, no administrator rights, no drivers, no Python/Node.
 - Optional autostart (HKCU) and a low-battery balloon (≤20%, once per discharge).
 - Event-driven: waits in `ReadFile`, about 0% CPU while idle.
 
@@ -89,10 +92,11 @@ The interface is in Russian.
 
 | State | Gauge |
 |---|---|
-| 70–100% | full white |
-| 40–60% | half |
-| 20–30% | one third |
-| 10% | one sixth |
+| 100% | full, white |
+| 70–90% | 3/4, white |
+| 40–60% | 1/2, white |
+| 20–30% | 1/2, red |
+| 10% | full, red |
 | 0% | empty |
 | no link / no data | full gray |
 | charging | horizontal lightning bolt (no battery) |
@@ -120,7 +124,7 @@ The R1 dongle sends a vendor HID telemetry report roughly every 2 seconds while 
 
 - Only the Attack Shark R1 is supported.
 - The charging level is not available from the device.
-- The device reports the level in 10% steps; the gauge is stepped, not continuous.
+- The device reports the level in 10% steps; the gauge uses fixed steps (100% full, 70–90% 3/4, 40–60% 1/2, 20–30% 1/2, 10% full, 0% empty). At 30% and below the gauge is red.
 - If another application opens the vendor collection exclusively, the app cannot read it.
 - The fin image is taken from the official driver and remains the property of its owner.
 
@@ -157,6 +161,12 @@ attack-shark-r1-tray/
 
 The app does not use the network, does not collect telemetry, and does not write to the mouse. All data stays on the local machine.
 
+## Changelog
+
+- **1.2** — new gauge steps: 100% full, 70–90% 3/4, 40–60% 1/2, 20–30% red 1/2, 10% full red; continuous bar without segment dividers.
+- **1.1** — the gauge is split into 10 segments (1/10 per step); the scale is red at 30% and below.
+- **1.0** — first public release.
+
 ## Authors
 
 - **Author:** DeepSeek V4.1 Flash 1017 (AI assistant) — original code and documentation.
@@ -177,19 +187,22 @@ Attack Shark is a trademark of its respective owner. This project is unofficial 
 
 > Неофициальный проект. Не связан с Attack Shark и не одобрен правообладателем.
 
+**Версия 1.2** — фиксированные ступени: 100 % полная, 70–90 % 3/4, 40–60 % 1/2, 20–30 % красная 1/2, 10 % полная красная.
+
 ## Возможности
 
-- **Батарейка вместо цифр** — горизонтальная шкала внизу иконки:
-  - 70–100% — полная;
-  - 40–60% — половина;
-  - 20–30% — треть;
-  - 10% — шестая часть;
-  - 0% — пустая.
+- **Батарейка вместо цифр** — горизонтальная шкала внизу иконки с фиксированными ступенями:
+  - 100 % — полная, белая;
+  - 70–90 % — 3/4, белая;
+  - 40–60 % — 1/2, белая;
+  - 20–30 % — 1/2, красная;
+  - 10 % — полная, красная;
+  - 0 % — пустая.
 - **Нет данных → полная серая шкала** — донгл выдернут, мышь спит 10 минут или данные ещё не приходили.
 - **Зарядка → горизонтальная молния** поверх плавника. Во время зарядки R1 не передаёт уровень.
 - Точный процент — в подсказке, заголовке меню и во всплывающем сообщении по двойному щелчку.
 - **Только чтение**: программа читает HID-отчёт производителя и ничего не пишет в мышь, не меняет DPI и кнопки, не мешает официальному драйверу.
-- Один небольшой exe (~27 КБ), без установщика, без прав администратора, без драйверов и без Python/Node.
+- Один небольшой exe (~28 КБ), без установщика, без прав администратора, без драйверов и без Python/Node.
 - Автозапуск (HKCU) и предупреждение о низком заряде (≤20%, один раз за разряд).
 - Событийное чтение: программа ждёт в `ReadFile`, в покое почти 0% CPU.
 
@@ -253,11 +266,12 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 | Состояние | Шкала |
 |---|---|
-| 70–100% | полная белая |
-| 40–60% | половина |
-| 20–30% | треть |
-| 10% | шестая часть |
-| 0% | пустая |
+| 100 % | полная, белая |
+| 70–90 % | 3/4, белая |
+| 40–60 % | 1/2, белая |
+| 20–30 % | 1/2, красная |
+| 10 % | полная, красная |
+| 0 % | пустая |
 | нет связи / нет данных | полная серая |
 | зарядка | горизонтальная молния (батарейки нет) |
 
@@ -284,7 +298,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 - Поддерживается только Attack Shark R1.
 - Уровень при зарядке устройство не передаёт.
-- Уровень приходит с шагом 10%; шкала ступенчатая, а не непрерывная.
+- Уровень приходит с шагом 10 %; шкала использует фиксированные ступени (100 % полная, 70–90 % 3/4, 40–60 % 1/2, 20–30 % 1/2, 10 % полная, 0 % пустая). При 30 % и ниже шкала красная.
 - Если другая программа откроет vendor-коллекцию монопольно, прочитать её не получится.
 - Плавник взят из официального драйвера и остаётся собственностью правообладателя.
 
@@ -320,6 +334,12 @@ attack-shark-r1-tray/
 ## Конфиденциальность
 
 Программа не использует сеть, не собирает телеметрию и не пишет в мышь. Все данные остаются на локальном компьютере.
+
+## Журнал изменений
+
+- **1.2** — новые ступени шкалы: 100 % полная, 70–90 % 3/4, 40–60 % 1/2, 20–30 % красная 1/2, 10 % полная красная; сплошная шкала без разделителей.
+- **1.1** — шкала разделена на 10 сегментов (шаг 1/10); при 30 % и ниже шкала красная.
+- **1.0** — первый публичный выпуск.
 
 ## Авторы
 

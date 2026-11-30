@@ -17,6 +17,10 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyInformationalVersion("1.2.0")]
+
 namespace AttackSharkTray
 {
     // =====================================================================
@@ -479,41 +483,10 @@ namespace AttackSharkTray
         private const string FinResource = "AttackSharkTray.fin.png";
         private static Bitmap _fin;
 
-        public static Icon Create(int size, string text, Color background, Color foreground,
-            IconGlyph glyph)
+        public static Icon Create(int size, string text, Color gaugeColor, IconGlyph glyph)
         {
-            using (Bitmap bitmap = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            using (Bitmap bitmap = CreateBitmap(size, text, gaugeColor, glyph))
             {
-                using (Graphics g = Graphics.FromImage(bitmap))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    g.TextRenderingHint = TextRenderingHint.AntiAlias;
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    g.Clear(Color.Transparent);
-
-                    // Плавник Attack Shark — как иконка программы-драйвера.
-                    // Уменьшен и прижат к верхнему краю, чтобы освободить место батарейке.
-                    Bitmap fin = LoadFin();
-                    if (fin != null)
-                    {
-                        float finSize = size * 0.75f;
-                        g.DrawImage(fin, new RectangleF((size - finSize) / 2f, -size * 0.01f,
-                            finSize, finSize));
-                    }
-
-                    // Индикатор заряда — горизонтальная батарейка во всю ширину,
-                    // прижатая к низу иконки, поверх плавника. Без цифр.
-                    int level = 0;
-                    if (!string.IsNullOrEmpty(text))
-                        int.TryParse(text, out level);
-
-                    if (glyph == IconGlyph.MouseCharging)
-                        DrawChargeBolt(g, size);
-                    else
-                        DrawBattery(g, size, level, glyph == IconGlyph.NoData);
-                }
-
                 IntPtr handle = bitmap.GetHicon();
                 try
                 {
@@ -525,6 +498,43 @@ namespace AttackSharkTray
                     Native.DestroyIcon(handle);
                 }
             }
+        }
+
+        // Отдельно от Icon — чтобы можно было рисовать значки для документации
+        // и проверок без потери альфа-канала (Icon.ToBitmap его теряет).
+        internal static Bitmap CreateBitmap(int size, string text, Color gaugeColor, IconGlyph glyph)
+        {
+            Bitmap bitmap = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bitmap))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.AntiAlias;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.Clear(Color.Transparent);
+
+                // Плавник Attack Shark — как иконка программы-драйвера.
+                // Уменьшен и прижат к верхнему краю, чтобы освободить место батарейке.
+                Bitmap fin = LoadFin();
+                if (fin != null)
+                {
+                    float finSize = size * 0.75f;
+                    g.DrawImage(fin, new RectangleF((size - finSize) / 2f, -size * 0.01f,
+                        finSize, finSize));
+                }
+
+                // Индикатор заряда — горизонтальная батарейка во всю ширину,
+                // прижатая к низу иконки, поверх плавника. Без цифр.
+                int level = 0;
+                if (!string.IsNullOrEmpty(text))
+                    int.TryParse(text, out level);
+
+                if (glyph == IconGlyph.MouseCharging)
+                    DrawChargeBolt(g, size);
+                else
+                    DrawBattery(g, size, level, glyph == IconGlyph.NoData, gaugeColor);
+            }
+            return bitmap;
         }
 
         private static GraphicsPath RoundedRect(RectangleF rect, float radius)
@@ -566,9 +576,11 @@ namespace AttackSharkTray
         }
 
         // Горизонтальная батарейка во всю ширину, прижата к низу.
-        // Заполнение — ступенями: 70-100 % полная, 40-60 % половина,
-        // 20-30 % треть, 10 % шестая часть. Нет данных — полная серая шкала.
-        private static void DrawBattery(Graphics g, int size, int level, bool noData)
+        // Ступени шкалы: 100 % — полная; 70–90 % — 3/4; 40–60 % — 1/2;
+        // 20–30 % — 1/2; 10 % — полная красная; 0 % — пусто.
+        // При 30 % и ниже шкала красная, при 40 % и выше — белая.
+        // Нет данных — полная серая шкала.
+        private static void DrawBattery(Graphics g, int size, int level, bool noData, Color gaugeColor)
         {
             float s = size;
 
@@ -603,35 +615,44 @@ namespace AttackSharkTray
             RectangleF inner = new RectangleF(body.X + inset, body.Y + inset,
                 innerWidth, innerHeight);
 
-            float fraction;
-            if (noData)
-                fraction = 1f;
-            else if (level >= 7)
-                fraction = 1f;
-            else if (level >= 4)
-                fraction = 0.5f;
-            else if (level >= 2)
-                fraction = 1f / 3f;
-            else if (level >= 1)
-                fraction = 1f / 6f;
-            else
-                fraction = 0f;
-
             if (noData)
             {
                 using (GraphicsPath path = RoundedRect(inner, s * 0.025f))
                 using (SolidBrush brush = new SolidBrush(Color.FromArgb(0x8C, 0x91, 0x99)))
                     g.FillPath(brush, path);
+                return;
             }
-            else if (fraction > 0f)
-            {
-                RectangleF fill = new RectangleF(inner.X, inner.Y,
-                    Math.Max(innerWidth * fraction, s * 0.05f), innerHeight);
 
-                using (GraphicsPath path = RoundedRect(fill, s * 0.025f))
-                using (SolidBrush brush = new SolidBrush(Color.FromArgb(0xF5, 0xF5, 0xF5)))
-                    g.FillPath(brush, path);
+            int filled = level;
+            if (filled < 0)
+                filled = 0;
+            if (filled > 10)
+                filled = 10;
+
+            float fraction;
+            switch (filled)
+            {
+                case 10: fraction = 1f; break;
+                case 9:
+                case 8:
+                case 7: fraction = 3f / 4f; break;
+                case 6:
+                case 5:
+                case 4: fraction = 1f / 2f; break;
+                case 3:
+                case 2: fraction = 1f / 2f; break;
+                case 1: fraction = 1f; break;
+                default: fraction = 0f; break;
             }
+
+            if (fraction <= 0f)
+                return;
+
+            float barWidth = innerWidth * fraction;
+            RectangleF bar = new RectangleF(inner.X, inner.Y, barWidth, innerHeight);
+            using (GraphicsPath path = RoundedRect(bar, s * 0.02f))
+            using (SolidBrush brush = new SolidBrush(gaugeColor))
+                g.FillPath(brush, path);
         }
 
         // Горизонтальная молния внизу: белая с тёмным контуром,
@@ -945,7 +966,7 @@ namespace AttackSharkTray
             bool levelKnown = percent >= 0;
 
             // Мышь отдаёт заряд десятыми долями, поэтому на значке показываем
-            // уровень 0..10 (9 = 90 %) — одна цифра помещается заметно крупнее.
+            // уровень 0..10 (9 = 90 %); DrawBattery переводит его в ступени шкалы.
             // Точный процент остаётся в подсказке и меню.
             int level = 0;
             if (levelKnown)
@@ -959,7 +980,7 @@ namespace AttackSharkTray
 
             int key;
             string iconText;
-            Color background;
+            Color gaugeColor;
             string tip;
             string header;
             IconGlyph glyph = IconGlyph.Text;
@@ -969,7 +990,7 @@ namespace AttackSharkTray
                 key = -2;
                 iconText = null;
                 glyph = IconGlyph.NoData;
-                background = Color.FromArgb(0x6B, 0x72, 0x80);
+                gaugeColor = Color.FromArgb(0x8C, 0x91, 0x99);
                 tip = hasLink ? "Attack Shark R1: ожидание данных…" : "Attack Shark R1: донгл не найден";
                 header = "Attack Shark R1 — " + (hasLink ? "ожидание данных…" : "донгл не найден");
             }
@@ -978,7 +999,7 @@ namespace AttackSharkTray
                 key = -1000 - level;
                 iconText = null;
                 glyph = IconGlyph.NoData;
-                background = Color.FromArgb(0x6B, 0x72, 0x80);
+                gaugeColor = Color.FromArgb(0x8C, 0x91, 0x99);
                 tip = levelKnown
                     ? "Attack Shark R1: нет связи · последнее " + percent + "%"
                     : "Attack Shark R1: нет связи";
@@ -989,11 +1010,11 @@ namespace AttackSharkTray
             else if (charging)
             {
                 // При зарядке мышь не передаёт уровень, поэтому на значке —
-                // последний известный уровень, а квадратик инвертируется.
+                // молния, а не шкала заряда.
                 key = 20000 + level;
                 iconText = levelKnown ? level.ToString() : null;
                 glyph = IconGlyph.MouseCharging;
-                background = Color.FromArgb(0x1E, 0x74, 0xD6);
+                gaugeColor = Color.FromArgb(0x8C, 0x91, 0x99);
                 tip = levelKnown
                     ? "Attack Shark R1: зарядка · было " + percent + "%"
                     : "Attack Shark R1: зарядка · уровень не передаётся";
@@ -1003,9 +1024,11 @@ namespace AttackSharkTray
             }
             else
             {
-                key = level * 2;
+                // В ключ входит не только уровень, но и цвет: при 30 % и ниже
+                // шкала красная, поэтому переход 31 % → 30 % должен перерисовать значок.
+                key = level * 2 + (percent <= 30 ? 1 : 0);
                 iconText = level.ToString();
-                background = LevelColor(percent);
+                gaugeColor = GaugeColor(percent);
                 tip = "Attack Shark R1: " + percent + "% · " + chargeText;
                 header = "Attack Shark R1 — " + percent + "% · " + chargeText;
             }
@@ -1013,7 +1036,7 @@ namespace AttackSharkTray
             if (force || key != _lastKey)
             {
                 _lastKey = key;
-                SetIcon(iconText, background, glyph);
+                SetIcon(iconText, gaugeColor, glyph);
             }
 
             if (force || tip != _lastTip)
@@ -1050,18 +1073,16 @@ namespace AttackSharkTray
             }
         }
 
-        private static Color LevelColor(int percent)
+        private static Color GaugeColor(int percent)
         {
-            if (percent < 20)
-                return Color.FromArgb(0xD9, 0x36, 0x2B); // красный
-            if (percent < 50)
-                return Color.FromArgb(0xE6, 0x7E, 0x22); // оранжевый
-            return Color.FromArgb(0x22, 0xA8, 0x3A);     // зелёный
+            if (percent <= 30)
+                return Color.FromArgb(0xFF, 0x3B, 0x30); // красный
+            return Color.FromArgb(0xFF, 0xFF, 0xFF);     // белый
         }
 
-        private void SetIcon(string text, Color background, IconGlyph glyph)
+        private void SetIcon(string text, Color gaugeColor, IconGlyph glyph)
         {
-            Icon next = IconFactory.Create(_iconSize, text, background, Color.White, glyph);
+            Icon next = IconFactory.Create(_iconSize, text, gaugeColor, glyph);
             Icon previous = _currentIcon;
             _currentIcon = next;
             _notifyIcon.Icon = next;
